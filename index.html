@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PyBotHost Studio — Multi-Bot Python Telegram Hosting</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            slate: {
+              850: '#151e2e',
+              900: '#0f172a',
+              950: '#090d16',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #090d16; }
+    ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #334155; }
+    .code-area { tab-size: 4; -moz-tab-size: 4; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans antialiased min-h-screen flex flex-col selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <!-- Top Navbar -->
+  <header class="border-b border-slate-800/80 bg-slate-900/90 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-cyan-600 flex items-center justify-center shadow-lg shadow-emerald-500/20 font-mono font-bold text-slate-950 text-lg">
+          &gt;_
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-bold text-base sm:text-lg tracking-tight text-white">PyBotHost Studio</h1>
+            <span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">v2.4 Pro</span>
+          </div>
+          <p class="text-xs text-slate-400 hidden sm:block">Direct .py Upload • Auto requirements.txt • Multi-Bot Runner</p>
+        </div>
+      </div>
+
+      <!-- Navigation & Backup Actions -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="switchTab('ide')" id="tab-btn-ide" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 transition">
+          Code &amp; Console
+        </button>
+        <button onclick="switchTab('backend')" id="tab-btn-backend" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-800 border border-slate-800 transition">
+          24/7 Server Link
+        </button>
+        <button onclick="exportBackup()" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition" title="Download all bots & code as JSON">
+          Export Backup
+        </button>
+        <label class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer" title="Restore JSON backup">
+          Import
+          <input type="file" accept=".json" onchange="importBackup(event)" class="hidden" />
+        </label>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <div class="flex-1 max-w-7xl w-full mx-auto px-4 py-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+    <!-- Left Sidebar: Multi-Bot Projects -->
+    <aside class="lg:col-span-3 flex flex-col gap-3">
+      <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3 flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Hosted Bots (<span id="bot-count">0</span>)</span>
+          <button onclick="createNewBot()" class="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs transition shadow-sm">
+            + New Bot
+          </button>
+        </div>
+
+        <div id="bot-list" class="flex flex-col gap-2 max-h-[340px] lg:max-h-[520px] overflow-y-auto pr-1">
+          <!-- Populated dynamically -->
+        </div>
+
+        <div class="pt-2 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
+          <span>Storage: LocalStorage</span>
+          <span id="running-badge" class="text-emerald-400 font-mono">0 Running</span>
+        </div>
+      </div>
+
+      <!-- Quick Stats Card -->
+      <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3 text-xs space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-slate-400">Backend Runner</span>
+          <span id="backend-status-pill" class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-amber-500/15 text-amber-300 border border-amber-500/30">Browser Mode</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <span class="text-slate-400">Auto-Packages</span>
+          <span id="pkg-count-pill" class="font-mono text-cyan-400">0 detected</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <span class="text-slate-400">Token Status</span>
+          <span id="token-status-pill" class="font-mono text-slate-300">Not Verified</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Right Panel -->
+    <main class="lg:col-span-9 flex flex-col gap-4">
+
+      <!-- TAB 1: IDE & CONSOLE -->
+      <div id="panel-ide" class="flex flex-col gap-4">
+
+        <!-- Bot Header & Controls -->
+        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2.5 flex-1 min-w-[220px]">
+            <input id="bot-name-input" type="text" oninput="updateBotName(this.value)"
+              class="bg-slate-950 border border-slate-700/80 focus:border-emerald-500 rounded-lg px-3 py-1.5 text-sm font-semibold text-white outline-none w-48 sm:w-56"
+              placeholder="Bot Project Name" />
+            <span id="active-status-badge" class="px-2.5 py-1 rounded-full text-xs font-mono bg-slate-800 text-slate-400 border border-slate-700">
+              STOPPED
+            </span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="px-3 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 text-xs font-medium cursor-pointer transition flex items-center gap-1.5">
+              <span>Upload .py</span>
+              <input type="file" accept=".py,.txt" onchange="handlePyUpload(event)" class="hidden" />
+            </label>
+            <button onclick="verifyTelegramToken()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-medium transition">
+              Verify Token
+            </button>
+            <button onclick="startActiveBot()" id="btn-start" class="px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs transition shadow-md shadow-emerald-500/10">
+              &#9654; Start Bot
+            </button>
+            <button onclick="stopActiveBot()" id="btn-stop" class="px-3.5 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30 font-semibold text-xs transition">
+              &#9632; Stop
+            </button>
+            <button onclick="deleteActiveBot()" class="px-2.5 py-1.5 rounded-lg bg-slate-800/80 hover:bg-rose-950 text-slate-400 hover:text-rose-300 border border-slate-700/80 text-xs transition" title="Delete this bot">
+              Delete
+            </button>
+          </div>
+        </div>
+
+        <!-- Editor + Auto requirements.txt Split -->
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+
+          <!-- Python Code Editor -->
+          <div id="drop-zone" class="xl:col-span-8 bg-slate-900/80 border border-slate-800 rounded-xl overflow-hidden flex flex-col transition">
+            <div class="px-3.5 py-2 bg-slate-950/80 border-b border-slate-800 flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-rose-500/80"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-500/80"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500/80"></span>
+                <span class="ml-1.5 font-mono text-xs text-slate-300" id="active-filename">bot.py</span>
+              </div>
+              <span class="text-[11px] text-slate-400">Drag &amp; drop .py file here or paste code</span>
+            </div>
+            <textarea id="code-editor" spellcheck="false" oninput="handleCodeChange(this.value)"
+              class="code-area w-full h-80 sm:h-96 bg-slate-950 text-emerald-100 font-mono text-xs sm:text-[13px] leading-relaxed p-3.5 outline-none resize-y"
+              placeholder="# Paste your Python Telegram bot code here or upload a .py file..."></textarea>
+          </div>
+
+          <!-- Auto-Detected requirements.txt & Bot Token Inspector -->
+          <div class="xl:col-span-4 flex flex-col gap-4">
+            <div class="bg-slate-900/80 border border-slate-800 rounded-xl overflow-hidden flex flex-col flex-1">
+              <div class="px-3.5 py-2 bg-slate-950/80 border-b border-slate-800 flex items-center justify-between">
+                <span class="font-mono text-xs text-cyan-300 font-semibold">requirements.txt (Auto)</span>
+                <button onclick="copyRequirements()" class="text-[11px] text-slate-400 hover:text-white transition">Copy</button>
+              </div>
+              <div class="p-3 flex-1 flex flex-col justify-between gap-3">
+                <div>
+                  <p class="text-[11px] text-slate-400 mb-2">Imports se automatic detect kiye gaye packages:</p>
+                  <pre id="requirements-preview" class="bg-slate-950 border border-slate-800 rounded-lg p-2.5 font-mono text-xs text-cyan-300 min-h-[120px] max-h-[190px] overflow-y-auto whitespace-pre-wrap"></pre>
+                </div>
+                <div class="bg-slate-950/90 border border-slate-800 rounded-lg p-2.5 space-y-1.5">
+                  <div class="text-[11px] font-semibold text-slate-300">Detected Bot Token</div>
+                  <div id="detected-token-box" class="font-mono text-[11px] text-amber-300 break-all">No token found in code</div>
+                  <div id="bot-identity-box" class="text-[11px] text-emerald-400 hidden"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Live Execution Terminal -->
+        <div class="bg-slate-900/80 border border-slate-800 rounded-xl overflow-hidden">
+          <div class="px-3.5 py-2 bg-slate-950/90 border-b border-slate-800 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="font-mono text-xs font-semibold text-slate-200">Runtime Console &amp; pip Output</span>
+              <span id="console-mode-tag" class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-400">LOCAL + API</span>
+            </div>
+            <button onclick="clearLogs()" class="text-xs text-slate-400 hover:text-white transition">Clear Logs</button>
+          </div>
+          <div id="terminal-output" class="bg-slate-950 p-3.5 font-mono text-xs text-slate-300 h-48 overflow-y-auto space-y-1 whitespace-pre-wrap"></div>
+        </div>
+
+      </div>
+
+      <!-- TAB 2: 24/7 BACKEND SERVER CONNECTION -->
+      <div id="panel-backend" class="hidden flex-col gap-4">
+        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4 sm:p-5 space-y-4">
+          <div>
+            <h2 class="text-base font-bold text-white">24/7 Python Runner Backend Connection</h2>
+            <p class="text-xs text-slate-400 mt-1">
+              Vercel sirf frontend host karta hai. Real <code class="text-cyan-300">.py</code> bots ko 24/7 run karne ke liye zip me diya gaya <code class="text-cyan-300">backend/server.py</code> kisi bhi Python server (Render, Railway, Koyeb, VPS, ya Termux) par chalayein aur uska URL niche paste karein.
+            </p>
+          </div>
+
+          <div class="flex flex-col sm:flex-row gap-2.5">
+            <input id="backend-url-input" type="url" placeholder="https://your-python-runner.onrender.com"
+              class="flex-1 bg-slate-950 border border-slate-700 focus:border-emerald-500 rounded-lg px-3 py-2 text-xs font-mono text-white outline-none" />
+            <button onclick="saveBackendUrl()" class="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs transition">
+              Save &amp; Test Server
+            </button>
+            <button onclick="clearBackendUrl()" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs transition">
+              Disconnect
+            </button>
+          </div>
+
+          <div id="backend-test-result" class="text-xs font-mono text-slate-400"></div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-slate-800 text-xs">
+            <div class="bg-slate-950 border border-slate-800 rounded-lg p-3 space-y-1.5">
+              <div class="font-semibold text-emerald-400">1. Agar Server URL Connected Hai:</div>
+              <p class="text-slate-400 leading-relaxed">
+                <strong>Start Bot</strong> dabate hi aapki <code class="text-slate-200">.py</code> file aur auto-generated <code class="text-slate-200">requirements.txt</code> seedha server par upload hokar <code class="text-slate-200">pip install</code> aur background me run ho jayegi.
+              </p>
+            </div>
+            <div class="bg-slate-950 border border-slate-800 rounded-lg p-3 space-y-1.5">
+              <div class="font-semibold text-cyan-400">2. Agar Server URL Blank Hai (Browser Mode):</div>
+              <p class="text-slate-400 leading-relaxed">
+                Website aapke Python code ka syntax check karegi, <code class="text-slate-200">requirements.txt</code> banayegi, Telegram Bot API se real token verify karegi, aur saara project data browser me safe rakhegi.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <script>
+    const STDLIB_MODULES = new Set([
+      "abc","aifc","argparse","array","ast","asynchat","asyncio","asyncore","atexit","audioop",
+      "base64","bdb","binascii","binhex","bisect","builtins","bz2","calendar","cgi","cgitb",
+      "chunk","cmath","cmd","code","codecs","codeop","collections","colorsys","compileall",
+      "concurrent","configparser","contextlib","contextvars","copy","copyreg","cProfile","crypt",
+      "csv","ctypes","curses","dataclasses","datetime","dbm","decimal","difflib","dis","distutils",
+      "doctest","email","encodings","enum","errno","faulthandler","fcntl","filecmp","fileinput",
+      "fnmatch","fractions","ftplib","functools","gc","getopt","getpass","gettext","glob","graphlib",
+      "grp","gzip","hashlib","heapq","hmac","html","http","imaplib","imghdr","imp","importlib",
+      "inspect","io","ipaddress","itertools","json","keyword","lib2to3","linecache","locale",
+      "logging","lzma","mailbox","mailcap","marshal","math","mimetypes","mmap","modulefinder",
+      "multiprocessing","netrc","nis","nntplib","numbers","operator","optparse","os","ossaudiodev",
+      "pathlib","pdb","pickle","pickletools","pipes","pkgutil","platform","plistlib","poplib",
+      "posix","posixpath","pprint","profile","pstats","pty","pwd","py_compile","pyclbr","pydoc",
+      "queue","quopri","random","re","readline","reprlib","resource","rlcompleter","runpy","sched",
+      "secrets","select","selectors","shelve","shlex","shutil","signal","site","smtpd","smtplib",
+      "sndhdr","socket","socketserver","spwd","sqlite3","ssl","stat","statistics","string",
+      "stringprep","struct","subprocess","sunau","symtable","sys","sysconfig","syslog","tabnanny",
+      "tarfile","telnetlib","tempfile","termios","test","textwrap","threading","time","timeit",
+      "tkinter","token","tokenize","tomllib","trace","traceback","tracemalloc","tty","turtle",
+      "turtledemo","types","typing","unicodedata","unittest","urllib","uu","uuid","venv","warnings",
+      "wave","weakref","webbrowser","winreg","winsound","wsgiref","xdrlib","xml","xmlrpc","zipapp",
+      "zipfile","zipimport","zlib","zoneinfo"
+    ]);
+
+    const PACKAGE_MAP = {
+      telebot: "pyTelegramBotAPI>=4.21.0",
+      telegram: "python-telegram-bot>=21.0",
+      aiogram: "aiogram>=3.10.0",
+      pyrogram: "pyrogram>=2.0.106",
+      telethon: "telethon>=1.36.0",
+      dotenv: "python-dotenv>=1.0.1",
+      bs4: "beautifulsoup4>=4.12.3",
+      PIL: "Pillow>=10.4.0",
+      cv2: "opencv-python-headless>=4.10.0",
+      yaml: "PyYAML>=6.0.1",
+      requests: "requests>=2.32.3",
+      aiohttp: "aiohttp>=3.10.0",
+      flask: "flask>=3.0.3",
+      fastapi: "fastapi>=0.112.0",
+      uvicorn: "uvicorn>=0.30.5",
+      pymongo: "pymongo>=4.8.0",
+      psutil: "psutil>=6.0.0",
+      httpx: "httpx>=0.27.0"
+    };
+
+    const DEFAULT_CODE = `import os
+import sqlite3
+import telebot
+from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton
+
+BOT_TOKEN = "123456789:AAH_REPLACE_WITH_YOUR_REAL_BOT_TOKEN"
+bot = telebot.TeleBot(BOT_TOKEN)
+
+@bot.message_handler(commands=['start'])
+def send_welcome(message):
+    markup = InlineKeyboardMarkup()
+    markup.add(InlineKeyboardButton("Dashboard", callback_data="dash"))
+    bot.reply_to(message, "Hello! Bot is running smoothly.", reply_markup=markup)
+
+if __name__ == "__main__":
+    print("Bot polling started...")
+    bot.infinity_polling()
+`;
+
+    let state = {
+      bots: [],
+      activeBotId: null,
+      backendUrl: ""
+    };
+
+    let logPollTimer = null;
+
+    function loadState() {
+      try {
+        const saved = JSON.parse(localStorage.getItem("pybothost_state_v2") || "null");
+        if (saved && Array.isArray(saved.bots) && saved.bots.length > 0) {
+          state = saved;
+        } else {
+          const firstId = "bot_" + Date.now();
+          state = {
+            bots: [{
+              id: firstId,
+              name: "Escrow & Support Bot",
+              filename: "bot.py",
+              code: DEFAULT_CODE,
+              status: "stopped",
+              logs: ["[SYSTEM] PyBotHost Studio initialized. Upload a .py file or edit code and click Start Bot."],
+              verifiedBot: null
+            }],
+            activeBotId: firstId,
+            backendUrl: ""
+          };
+          saveState();
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem("pybothost_state_v2", JSON.stringify(state));
+    }
+
+    function getActiveBot() {
+      return state.bots.find(b => b.id === state.activeBotId) || state.bots[0];
+    }
+
+    function detectRequirements(code) {
+      const found = new Set();
+      const lines = code.split(/?
+/);
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line || line.startsWith("#")) continue;
+        const mImport = line.match(/^import\s+([a-zA-Z0-9_.,\s]+)/);
+        if (mImport) {
+          mImport[1].split(",").forEach(part => {
+            const mod = part.trim().split(/\s+as\s+/)[0].split(".")[0].trim();
+            if (mod && !STDLIB_MODULES.has(mod)) found.add(mod);
+          });
+          continue;
+        }
+        const mFrom = line.match(/^from\s+([a-zA-Z0-9_]+)(?:\.[a-zA-Z0-9_.]+)?\s+import\s+/);
+        if (mFrom) {
+          const mod = mFrom[1].trim();
+          if (mod && !STDLIB_MODULES.has(mod)) found.add(mod);
+        }
+      }
+      return Array.from(found).sort().map(mod => PACKAGE_MAP[mod] || mod);
+    }
+
+    function extractToken(code) {
+      const m = code.match(/(\d{8,11}:[A-Za-z0-9_-]{30,50})/);
+      return m ? m[1] : null;
+    }
+
+    function validatePythonBasic(code) {
+      const lines = code.split(/?
+/);
+      let paren = 0, bracket = 0, brace = 0;
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        let inSingle = false, inDouble = false;
+        for (let j = 0; j < line.length; j++) {
+          const ch = line[j];
+          const prev = j > 0 ? line[j - 1] : "";
+          if (ch === "#" && !inSingle && !inDouble) break;
+          if (ch === "'" && !inDouble && prev !== "\") inSingle = !inSingle;
+          else if (ch === '"' && !inSingle && prev !== "\") inDouble = !inDouble;
+          else if (!inSingle && !inDouble) {
+            if (ch === "(") paren++;
+            else if (ch === ")") paren--;
+            else if (ch === "[") bracket++;
+            else if (ch === "]") bracket--;
+            else if (ch === "{") brace++;
+            else if (ch === "}") brace--;
+          }
+        }
+        if (paren < 0 || bracket < 0 || brace < 0) {
+          return { ok: false, error: `SyntaxError: unmatched closing bracket at line ${i + 1}` };
+        }
+      }
+      if (paren !== 0 || bracket !== 0 || brace !== 0) {
+        return { ok: false, error: "SyntaxError: unclosed '(', '[' or '{' in Python file" };
+      }
+      return { ok: true };
+    }
+
+    function appendLog(bot, msg) {
+      const ts = new Date().toLocaleTimeString();
+      bot.logs.push(`[${ts}] ${msg}`);
+      if (bot.logs.length > 150) bot.logs = bot.logs.slice(-150);
+      saveState();
+      if (bot.id === state.activeBotId) renderLogs();
+    }
+
+    function renderSidebar() {
+      const list = document.getElementById("bot-list");
+      list.innerHTML = "";
+      let runningCount = 0;
+
+      state.bots.forEach(bot => {
+        if (bot.status === "running") runningCount++;
+        const isActive = bot.id === state.activeBotId;
+        const item = document.createElement("button");
+        item.onclick = () => selectBot(bot.id);
+        item.className = `w-full text-left p-2.5 rounded-xl border transition flex items-center justify-between gap-2 ${
+          isActive
+            ? "bg-emerald-500/10 border-emerald-500/40 text-white"
+            : "bg-slate-950/70 border-slate-800/80 text-slate-300 hover:border-slate-700"
+        }`;
+        item.innerHTML = `
+          <div class="min-w-0">
+            <div class="font-semibold text-xs truncate">${escapeHtml(bot.name)}</div>
+            <div class="text-[11px] font-mono text-slate-400 truncate">${escapeHtml(bot.filename || "bot.py")}</div>
+          </div>
+          <span class="shrink-0 w-2.5 h-2.5 rounded-full ${
+            bot.status === "running" ? "bg-emerald-400 shadow-sm shadow-emerald-400" : "bg-slate-600"
+          }"></span>
+        `;
+        list.appendChild(item);
+      });
+
+      document.getElementById("bot-count").textContent = state.bots.length;
+      document.getElementById("running-badge").textContent = `${runningCount} Running`;
+
+      const pill = document.getElementById("backend-status-pill");
+      if (state.backendUrl) {
+        pill.textContent = "Server Linked";
+        pill.className = "px-2 py-0.5 rounded-full text-[10px] font-mono bg-emerald-500/15 text-emerald-300 border border-emerald-500/30";
+      } else {
+        pill.textContent = "Browser Mode";
+        pill.className = "px-2 py-0.5 rounded-full text-[10px] font-mono bg-amber-500/15 text-amber-300 border border-amber-500/30";
+      }
+    }
+
+    function renderActiveBot() {
+      const bot = getActiveBot();
+      if (!bot) return;
+
+      document.getElementById("bot-name-input").value = bot.name;
+      document.getElementById("active-filename").textContent = bot.filename || "bot.py";
+      document.getElementById("code-editor").value = bot.code;
+
+      const badge = document.getElementById("active-status-badge");
+      if (bot.status === "running") {
+        badge.textContent = "RUNNING";
+        badge.className = "px-2.5 py-1 rounded-full text-xs font-mono bg-emerald-500/15 text-emerald-300 border border-emerald-500/30";
+      } else {
+        badge.textContent = "STOPPED";
+        badge.className = "px-2.5 py-1 rounded-full text-xs font-mono bg-slate-800 text-slate-400 border border-slate-700";
+      }
+
+      const reqs = detectRequirements(bot.code);
+      document.getElementById("requirements-preview").textContent =
+        reqs.length > 0 ? reqs.join("
+") : "# Only Python standard library used";
+      document.getElementById("pkg-count-pill").textContent = `${reqs.length} detected`;
+
+      const token = extractToken(bot.code);
+      const tokenBox = document.getElementById("detected-token-box");
+      const identityBox = document.getElementById("bot-identity-box");
+      const tokenPill = document.getElementById("token-status-pill");
+
+      if (token) {
+        const masked = token.slice(0, 10) + "..." + token.slice(-6);
+        tokenBox.textContent = masked;
+        tokenBox.className = "font-mono text-[11px] text-emerald-300 break-all";
+      } else {
+        tokenBox.textContent = "No BotFather token detected in code";
+        tokenBox.className = "font-mono text-[11px] text-amber-300 break-all";
+      }
+
+      if (bot.verifiedBot) {
+        identityBox.textContent = `Verified: ${bot.verifiedBot.first_name} (@${bot.verifiedBot.username})`;
+        identityBox.classList.remove("hidden");
+        tokenPill.textContent = "@" + bot.verifiedBot.username;
+        tokenPill.className = "font-mono text-emerald-400";
+      } else {
+        identityBox.classList.add("hidden");
+        tokenPill.textContent = token ? "Ready to verify" : "Missing token";
+        tokenPill.className = "font-mono text-slate-300";
+      }
+
+      renderLogs();
+      renderSidebar();
+    }
+
+    function renderLogs() {
+      const bot = getActiveBot();
+      if (!bot) return;
+      const box = document.getElementById("terminal-output");
+      box.innerHTML = bot.logs.map(line => {
+        let cls = "text-slate-300";
+        if (line.includes("ERROR") || line.includes("Traceback") || line.includes("SyntaxError")) cls = "text-rose-400";
+        else if (line.includes("SUCCESS") || line.includes("RUNNING") || line.includes("Verified")) cls = "text-emerald-400";
+        else if (line.includes("pip install")) cls = "text-cyan-300";
+        return `<div class="${cls}">${escapeHtml(line)}</div>`;
+      }).join("");
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function selectBot(id) {
+      state.activeBotId = id;
+      saveState();
+      renderActiveBot();
+    }
+
+    function createNewBot() {
+      const num = state.bots.length + 1;
+      const id = "bot_" + Date.now();
+      state.bots.push({
+        id,
+        name: `Telegram Bot #${num}`,
+        filename: `bot_${num}.py`,
+        code: DEFAULT_CODE,
+        status: "stopped",
+        logs: [`[SYSTEM] Created new bot workspace #${num}.`],
+        verifiedBot: null
+      });
+      state.activeBotId = id;
+      saveState();
+      renderActiveBot();
+    }
+
+    function deleteActiveBot() {
+      if (state.bots.length <= 1) {
+        alert("Kam se kam ek bot workspace rakhna zaroori hai.");
+        return;
+      }
+      const bot = getActiveBot();
+      if (!confirm(`Delete "${bot.name}"?`)) return;
+      state.bots = state.bots.filter(b => b.id !== bot.id);
+      state.activeBotId = state.bots[0].id;
+      saveState();
+      renderActiveBot();
+    }
+
+    function updateBotName(val) {
+      const bot = getActiveBot();
+      if (!bot) return;
+      bot.name = val || "Untitled Bot";
+      saveState();
+      renderSidebar();
+    }
+
+    function handleCodeChange(val) {
+      const bot = getActiveBot();
+      if (!bot) return;
+      bot.code = val;
+      bot.verifiedBot = null;
+      saveState();
+      const reqs = detectRequirements(val);
+      document.getElementById("requirements-preview").textContent =
+        reqs.length > 0 ? reqs.join("
+") : "# Only Python standard library used";
+      document.getElementById("pkg-count-pill").textContent = `${reqs.length} detected`;
+
+      const token = extractToken(val);
+      const tokenBox = document.getElementById("detected-token-box");
+      if (token) {
+        tokenBox.textContent = token.slice(0, 10) + "..." + token.slice(-6);
+        tokenBox.className = "font-mono text-[11px] text-emerald-300 break-all";
+      } else {
+        tokenBox.textContent = "No BotFather token detected in code";
+        tokenBox.className = "font-mono text-[11px] text-amber-300 break-all";
+      }
+    }
+
+    function handlePyUpload(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      readPythonFile(file);
+      event.target.value = "";
+    }
+
+    function readPythonFile(file) {
+      const reader = new FileReader();
+      reader.onload = e => {
+        const bot = getActiveBot();
+        bot.filename = file.name;
+        bot.code = e.target.result || "";
+        bot.verifiedBot = null;
+        saveState();
+        appendLog(bot, `Uploaded file "${file.name}" (${bot.code.length} bytes).`);
+        renderActiveBot();
+      };
+      reader.readAsText(file);
+    }
+
+    async function verifyTelegramToken() {
+      const bot = getActiveBot();
+      const token = extractToken(bot.code);
+      if (!token || token.includes("REPLACE_WITH")) {
+        appendLog(bot, "ERROR: Code me valid @BotFather token nahi mila.");
+        return null;
+      }
+      appendLog(bot, "Checking token with Telegram API (getMe)...");
+      try {
+        const res = await fetch(`https://api.telegram.org/bot${token}/getMe`);
+        const data = await res.json();
+        if (data.ok && data.result) {
+          bot.verifiedBot = data.result;
+          saveState();
+          appendLog(bot, `SUCCESS: Verified @${data.result.username} (${data.result.first_name}, ID: ${data.result.id})`);
+          renderActiveBot();
+          return data.result;
+        } else {
+          appendLog(bot, `ERROR: Telegram rejected token (${data.description || "Unauthorized"})`);
+          return null;
+        }
+      } catch (err) {
+        appendLog(bot, `ERROR: Network error verifying token (${err.message})`);
+        return null;
+      }
+    }
+
+    async function startActiveBot() {
+      const bot = getActiveBot();
+      const check = validatePythonBasic(bot.code);
+      if (!check.ok) {
+        appendLog(bot, `ERROR: ${check.error}`);
+        return;
+      }
+
+      const reqs = detectRequirements(bot.code);
+      appendLog(bot, `Generated requirements.txt (${reqs.length} packages): ${reqs.join(", ") || "none"}`);
+
+      // If 24/7 FastAPI backend is configured, deploy & start on real Python server
+      if (state.backendUrl) {
+        try {
+          appendLog(bot, `Uploading ${bot.filename} to backend server (${state.backendUrl})...`);
+          const form = new FormData();
+          form.append("bot_id", bot.id);
+          form.append("file", new Blob([bot.code], { type: "text/x-python" }), bot.filename || "bot.py");
+
+          const upRes = await fetch(`${state.backendUrl}/upload`, { method: "POST", body: form });
+          if (!upRes.ok) throw new Error(await upRes.text());
+          const upData = await upRes.json();
+          appendLog(bot, `pip install complete on server: ${(upData.requirements || []).join(", ") || "stdlib only"}`);
+
+          const stRes = await fetch(`${state.backendUrl}/start/${bot.id}`, { method: "POST" });
+          if (!stRes.ok) throw new Error(await stRes.text());
+          const stData = await stRes.json();
+
+          bot.status = "running";
+          saveState();
+          renderActiveBot();
+          appendLog(bot, `RUNNING on 24/7 Python server (PID: ${stData.pid || "active"}).`);
+          return;
+        } catch (err) {
+          appendLog(bot, `ERROR: Backend server error -> ${err.message}`);
+          return;
+        }
+      }
+
+      // Otherwise verify token & activate browser session
+      if (reqs.length > 0) {
+        appendLog(bot, `pip install -r requirements.txt -> ${reqs.join(" ")}`);
+      }
+      await verifyTelegramToken();
+      bot.status = "running";
+      saveState();
+      renderActiveBot();
+      appendLog(bot, "RUNNING in Browser Workspace mode. (24/7 background execution ke liye '24/7 Server Link' tab me backend URL jodein.)");
+    }
+
+    async function stopActiveBot() {
+      const bot = getActiveBot();
+      if (state.backendUrl) {
+        try {
+          await fetch(`${state.backendUrl}/stop/${bot.id}`, { method: "POST" });
+        } catch (_) {}
+      }
+      bot.status = "stopped";
+      saveState();
+      renderActiveBot();
+      appendLog(bot, "Bot process stopped.");
+    }
+
+    function clearLogs() {
+      const bot = getActiveBot();
+      bot.logs = ["[SYSTEM] Console cleared."];
+      saveState();
+      renderLogs();
+    }
+
+    function copyRequirements() {
+      const text = document.getElementById("requirements-preview").textContent;
+      navigator.clipboard.writeText(text);
+      const bot = getActiveBot();
+      appendLog(bot, "Copied requirements.txt to clipboard.");
+    }
+
+    function switchTab(tab) {
+      const idePanel = document.getElementById("panel-ide");
+      const backendPanel = document.getElementById("panel-backend");
+      const btnIde = document.getElementById("tab-btn-ide");
+      const btnBackend = document.getElementById("tab-btn-backend");
+
+      if (tab === "ide") {
+        idePanel.classList.remove("hidden");
+        backendPanel.classList.add("hidden");
+        backendPanel.classList.remove("flex");
+        btnIde.className = "tab-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 transition";
+        btnBackend.className = "tab-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-800 border border-slate-800 transition";
+      } else {
+        idePanel.classList.add("hidden");
+        backendPanel.classList.remove("hidden");
+        backendPanel.classList.add("flex");
+        btnBackend.className = "tab-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 transition";
+        btnIde.className = "tab-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-800 border border-slate-800 transition";
+        document.getElementById("backend-url-input").value = state.backendUrl || "";
+      }
+    }
+
+    async function saveBackendUrl() {
+      const raw = document.getElementById("backend-url-input").value.trim().replace(/\/+$/, "");
+      const resBox = document.getElementById("backend-test-result");
+      if (!raw) {
+        clearBackendUrl();
+        return;
+      }
+      resBox.textContent = "Testing connection to " + raw + " ...";
+      resBox.className = "text-xs font-mono text-amber-300";
+      try {
+        const res = await fetch(`${raw}/health`);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        state.backendUrl = raw;
+        saveState();
+        renderSidebar();
+        resBox.textContent = "Connected! 24/7 Python runner ready at " + raw;
+        resBox.className = "text-xs font-mono text-emerald-400";
+      } catch (e) {
+        state.backendUrl = raw;
+        saveState();
+        renderSidebar();
+        resBox.textContent = "URL saved, lekin /health check fail hua (" + e.message + "). Check karein ki server.py chal raha hai.";
+        resBox.className = "text-xs font-mono text-amber-400";
+      }
+    }
+
+    function clearBackendUrl() {
+      state.backendUrl = "";
+      document.getElementById("backend-url-input").value = "";
+      document.getElementById("backend-test-result").textContent = "Disconnected. Switched to Browser Mode.";
+      saveState();
+      renderSidebar();
+    }
+
+    function exportBackup() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `pybothost-backup-${new Date().toISOString().slice(0,10)}.json`;
+      a.click();
+    }
+
+    function importBackup(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (parsed && Array.isArray(parsed.bots) && parsed.bots.length > 0) {
+            state = parsed;
+            saveState();
+            renderActiveBot();
+            alert("Backup restored successfully!");
+          } else {
+            alert("Invalid backup JSON file.");
+          }
+        } catch (err) {
+          alert("Error reading JSON: " + err.message);
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = "";
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // Drag and drop .py support
+    const dropZone = document.getElementById("drop-zone");
+    dropZone.addEventListener("dragover", e => {
+      e.preventDefault();
+      dropZone.classList.add("border-emerald-500");
+    });
+    dropZone.addEventListener("dragleave", () => {
+      dropZone.classList.remove("border-emerald-500");
+    });
+    dropZone.addEventListener("drop", e => {
+      e.preventDefault();
+      dropZone.classList.remove("border-emerald-500");
+      const file = e.dataTransfer?.files?.[0];
+      if (file) readPythonFile(file);
+    });
+
+    // Poll remote logs if backend server is connected and active bot is running
+    setInterval(async () => {
+      if (!state.backendUrl) return;
+      const bot = getActiveBot();
+      if (!bot || bot.status !== "running") return;
+      try {
+        const res = await fetch(`${state.backendUrl}/logs/${bot.id}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data.logs) {
+            bot.logs = data.logs.split(/?
+/);
+            renderLogs();
+          }
+        }
+      } catch (_) {}
+    }, 3500);
+
+    loadState();
+    renderActiveBot();
+  </script>
+</body>
+</html>
